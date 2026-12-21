@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photo-sorter-safe"
+version = "0.1.0"
+description = "Sort photos and videos into date folders, with a preview and undo"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Z00mggwp" }]
+keywords = ["photos", "exif", "organize", "sort", "backup"]
+
+[project.urls]
+Homepage = "https://github.com/z00mggwp/photo-sorter"
+
+[project.scripts]
+photo-sorter = "photo_sorter:main"
+
+[tool.setuptools]
+py-modules = ["photo_sorter"]
+
+[tool.ruff]
+line-length = 180
+target-version = "py39"
