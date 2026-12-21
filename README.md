@@ -39,7 +39,7 @@ photo-sorter --undo ~/Pictures/sorted                     # put everything back
 - `--layout "%Y/%m-%B"`: any [strftime pattern](https://docs.python.org/3/library/datetime.html#format-codes) for folders
 - `-v`: list every file
 
-Python 3.9+, no dependencies.
+Python 3.10+, no dependencies.
 
 ## License
 

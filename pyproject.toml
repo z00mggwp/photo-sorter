@@ -7,7 +7,7 @@ name = "photo-sorter-safe"
 version = "0.1.0"
 description = "Sort photos and videos into date folders, with a preview and undo"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Z00mggwp" }]
 keywords = ["photos", "exif", "organize", "sort", "backup"]
@@ -23,4 +23,4 @@ py-modules = ["photo_sorter"]
 
 [tool.ruff]
 line-length = 180
-target-version = "py39"
+target-version = "py310"
