@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import struct
 import sys
 from collections import Counter
@@ -116,6 +117,29 @@ def video_date(path: Path) -> datetime | None:
     return local if _valid(local.year, 1, 1) else None
 
 
+def takeout_date(path: Path) -> datetime | None:
+    """Local capture time from the Google Takeout JSON beside a photo."""
+    sidecar = path.with_name(path.name + ".json")
+
+    def open_regular(name: str, flags: int) -> int:
+        return os.open(name, flags | getattr(os, "O_NOFOLLOW", 0))
+
+    try:
+        if not stat.S_ISREG(sidecar.lstat().st_mode):
+            return None
+        with open(sidecar, "rb", opener=open_regular) as f:
+            data = f.read(HEAD + 1)
+        if len(data) > HEAD:
+            return None
+        stamp = json.loads(data)["photoTakenTime"]["timestamp"]
+        if not isinstance(stamp, (str, int)) or not re.fullmatch(r"[0-9]{1,10}", str(stamp)):
+            return None
+        local = datetime.fromtimestamp(int(stamp))
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
+        return None
+    return local if _valid(local.year, 1, 1) else None
+
+
 def name_date(name: str) -> datetime | None:
     """Dates that phones and apps put in file names: IMG_20240131_174500, 2024-01-31 17.45.00, WA0001 names."""
     m = re.search(r"(?<!\d)(\d{4})([-_.]?)(\d\d)\2(\d\d)(?!\d)(?:[-_ T.]*(?:at )?(\d\d)[-_.:]?(\d\d)[-_.:]?(\d\d))?", name)
@@ -128,13 +152,15 @@ def name_date(name: str) -> datetime | None:
 
 
 def find_date(path: Path) -> tuple[datetime, str]:
-    """The best date available and where it came from: photo, video, name or file."""
+    """The best date available and where it came from: photo, video, Takeout, name or file."""
     ext = path.suffix.lower()
     if ext in VIDEOS:
         if d := video_date(path):
             return d, "video"
     elif d := exif_date(path):
         return d, "photo"
+    elif ext in PHOTOS and (d := takeout_date(path)):
+        return d, "takeout"
     if d := name_date(path.stem):
         return d, "name"
     return datetime.fromtimestamp(path.stat().st_mtime), "file"
@@ -264,6 +290,7 @@ def undo(target: Path) -> tuple[int, list[str]]:
 HOW = {
     "photo": "date stored in the photo",
     "video": "date stored in the video",
+    "takeout": "date in Google Takeout JSON",
     "name": "date in the file name",
     "file": "file date only (may be wrong)",
 }

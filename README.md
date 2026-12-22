@@ -31,8 +31,9 @@ photo-sorter --undo ~/Pictures/sorted                     # put everything back
 ## Where the date comes from
 
 1. The date in the photo (JPG, HEIC, PNG, WebP, TIFF and TIFF-based raw such as DNG, CR2, NEF, ARW) or video (MP4, MOV)
-2. The file name, such as `IMG_20240131_174500` or `Screenshot 2024-01-31`
-3. The file date, which is often just the day you copied it. Use `--skip-unsure` to leave those out
+2. For photos, the Google Takeout capture time in a matching file such as `photo.jpg.json`, converted to local time. The JSON file stays in place
+3. The file name, such as `IMG_20240131_174500` or `Screenshot 2024-01-31`
+4. The file date, which is often just the day you copied it. Use `--skip-unsure` to leave those out
 
 ## Options
 

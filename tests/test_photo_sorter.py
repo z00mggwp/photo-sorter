@@ -54,6 +54,41 @@ class Dates(unittest.TestCase):
         for bad in (b"", b"\0\0\0\x03moov", mp4(datetime(1904, 1, 1, tzinfo=timezone.utc))):
             self.assertIsNone(ps.video_date(self.put("bad.mp4", bad)))
 
+    def test_takeout_after_exif_before_name(self):
+        photo = self.put("IMG_20240131.jpg", b"no metadata")
+        self.put("IMG_20240131.jpg.json", b'{"photoTakenTime":{"timestamp":"1609459200"}}')
+        expected = datetime(2021, 1, 1, tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+        self.assertEqual(ps.find_date(photo), (expected, "takeout"))
+        photo.write_bytes(jpeg("2022:03:05 12:00:00"))
+        self.assertEqual(ps.find_date(photo), (datetime(2022, 3, 5, 12), "photo"))
+
+    def test_bad_takeout_falls_back(self):
+        photo = self.put("IMG_20240131.jpg", b"no metadata")
+        for data in (
+            b"{", b"\xff", b"[]", b'{"photoTakenTime":null}',
+            b'{"photoTakenTime":{"timestamp":true}}',
+            b'{"photoTakenTime":{"timestamp":1609459200.5}}',
+            b'{"photoTakenTime":{"timestamp":"0"}}',
+            b'{"photoTakenTime":{"timestamp":"9999999999"}}',
+            b'{"photoTakenTime":{"timestamp":"1609459200000"}}',
+            b'{"photoTakenTime":{"timestamp":"1609459200"}}' + b" " * ps.HEAD,
+        ):
+            with self.subTest(data=data[:60]):
+                self.put("IMG_20240131.jpg.json", data)
+                self.assertEqual(ps.find_date(photo), (datetime(2024, 1, 31), "name"))
+        plain = self.put("plain.jpg", b"no metadata")
+        self.put("plain.jpg.json", b"{}")
+        self.assertEqual(ps.find_date(plain), (datetime.fromtimestamp(plain.stat().st_mtime), "file"))
+
+    def test_takeout_ignores_symlinks(self):
+        photo = self.put("IMG_20240131.jpg", b"no metadata")
+        other = self.put("other.json", b'{"photoTakenTime":{"timestamp":"1609459200"}}')
+        try:
+            (self.dir / "IMG_20240131.jpg.json").symlink_to(other)
+        except OSError as exc:
+            self.skipTest(f"symlinks not available: {exc}")
+        self.assertEqual(ps.find_date(photo), (datetime(2024, 1, 31), "name"))
+
     def test_names(self):
         self.assertEqual(ps.name_date("IMG_20240131_174500"), datetime(2024, 1, 31, 17, 45))
         self.assertEqual(ps.name_date("Screenshot 2024-01-31 at 17.45.00"), datetime(2024, 1, 31, 17, 45))
@@ -94,6 +129,13 @@ class Sorting(unittest.TestCase):
         self.assertIn("4 photos and videos, 1 already there", out)
         self.assertIn("Nothing was changed", out)
         self.assertFalse(self.out.exists())
+
+    def test_takeout_is_not_skipped_as_unsure(self):
+        (self.src / "plain.jpg").write_bytes(b"no metadata")
+        (self.src / "plain.jpg.json").write_text('{"photoTakenTime":{"timestamp":1609459200}}')
+        code, out = self.cli(self.src, self.out, "--skip-unsure")
+        self.assertEqual(code, 0)
+        self.assertIn("1  date in Google Takeout JSON", out)
 
     def test_copy_then_again_then_undo(self):
         self.assertEqual(self.cli(self.src, self.out, "--copy")[0], 0)
