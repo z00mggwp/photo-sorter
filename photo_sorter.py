@@ -117,9 +117,27 @@ def video_date(path: Path) -> datetime | None:
     return local if _valid(local.year, 1, 1) else None
 
 
+def _sidecar_names(name: str) -> list[str]:
+    """What Takeout calls the JSON of a photo. Newer exports add ".supplemental-metadata", often cut short.
+
+    The number of a second photo moves: "a(1).jpg" has "a.jpg(1).json" or "a.jpg.supplemental-metadata(1).json".
+    """
+    pairs = [(name, "")]
+    if m := re.fullmatch(r"(.+)(\(\d+\))(\.\w+)", name):
+        pairs.append((m[1] + m[3], m[2]))
+    word = "supplemental-metadata"
+    return [f"{plain}{middle}{number}.json" for plain, number in pairs for middle in ["", *(f".{word[:n]}" for n in range(len(word), 0, -1))]]
+
+
 def takeout_date(path: Path) -> datetime | None:
     """Local capture time from the Google Takeout JSON beside a photo."""
-    sidecar = path.with_name(path.name + ".json")
+    for name in _sidecar_names(path.name):
+        if d := _sidecar_date(path.with_name(name)):
+            return d
+    return None
+
+
+def _sidecar_date(sidecar: Path) -> datetime | None:
 
     def open_regular(name: str, flags: int) -> int:
         return os.open(name, flags | getattr(os, "O_NOFOLLOW", 0))

@@ -62,6 +62,21 @@ class Dates(unittest.TestCase):
         photo.write_bytes(jpeg("2022:03:05 12:00:00"))
         self.assertEqual(ps.find_date(photo), (datetime(2022, 3, 5, 12), "photo"))
 
+    def test_takeout_names_of_newer_exports(self):
+        expected = datetime(2021, 1, 1, tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+        for photo, sidecar in (
+            ("a.jpg", "a.jpg.supplemental-metadata.json"),
+            ("b.jpg", "b.jpg.supplemental-me.json"),
+            ("c(1).jpg", "c.jpg.supplemental-metadata(1).json"),
+            ("d(2).jpg", "d.jpg(2).json"),
+        ):
+            with self.subTest(sidecar):
+                self.put(sidecar, b'{"photoTakenTime":{"timestamp":"1609459200"}}')
+                self.assertEqual(ps.find_date(self.put(photo, b"no metadata")), (expected, "takeout"))
+        # The JSON of the first photo does not belong to the second
+        self.put("e.jpg.json", b'{"photoTakenTime":{"timestamp":"1609459200"}}')
+        self.assertEqual(ps.find_date(self.put("e(1).jpg", b"no metadata"))[1], "file")
+
     def test_bad_takeout_falls_back(self):
         photo = self.put("IMG_20240131.jpg", b"no metadata")
         for data in (
